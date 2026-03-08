@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  orchestrator:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      # Uncomment to use Anthropic instead:
+      # - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+    volumes:
+      - ./runs.db:/app/runs.db
+      - ./output:/app/output
+      - ./workflows:/app/workflows  # hot-reload workflows without rebuild
+    restart: unless-stopped

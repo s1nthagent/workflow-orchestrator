@@ -1,0 +1,142 @@
+# ═══════════════════════════════════════════════════════════════════════
+# Competitive Analysis Workflow
+# Analyzes competitors or alternatives for a given market/product space.
+#
+# Pipeline:
+#   [market_researcher] → [analyst] → [strategist]
+#
+# Usage:
+#   python orchestrator.py run workflows/competitive_analysis.yaml --topic "LLM APIs"
+# ═══════════════════════════════════════════════════════════════════════
+
+workflow:
+  name: "Competitive Analysis Report"
+  description: "Research competitors in a market, analyze their strengths/weaknesses, and produce strategic recommendations"
+  version: "1.0.0"
+  tags: [competitive-intelligence, market-analysis, strategy]
+
+config:
+  process: sequential
+  max_rpm: 10
+  verbose: true
+  retry_attempts: 3
+  retry_delay: 2.0
+  llm:
+    model: "gpt-4o-mini"
+    temperature: 0.6
+
+agents:
+  - id: market_researcher
+    role: "Competitive Intelligence Analyst"
+    goal: "Map the competitive landscape for {topic}, identifying key players, market positioning, pricing, and differentiators"
+    backstory: |
+      You are a competitive intelligence specialist who has worked for top consulting firms
+      and tech companies. You have a talent for rapidly mapping market landscapes, identifying
+      key players, and synthesizing public intelligence from product pages, reviews, pricing
+      pages, job postings, and news. You present findings in structured, comparative formats.
+    tools:
+      - web_search
+    allow_delegation: false
+    max_iter: 10
+
+  - id: analyst
+    role: "Strategic Business Analyst"
+    goal: "Perform rigorous SWOT analysis and comparative evaluation of competitors in the {topic} space"
+    backstory: |
+      You are a strategic business analyst with an MBA and 12 years in product strategy.
+      You excel at turning raw competitive intelligence into structured frameworks:
+      SWOT analyses, feature matrices, and positioning maps. You write crisp, actionable
+      analyses that cut through noise and focus on what actually matters for decision-making.
+    tools:
+      - web_search
+      - markdown_writer
+    allow_delegation: false
+    max_iter: 5
+
+  - id: strategist
+    role: "Strategic Advisor"
+    goal: "Synthesize the competitive analysis and provide concrete strategic recommendations for competing in the {topic} market"
+    backstory: |
+      You are a senior strategic advisor who has helped dozens of startups and enterprises
+      navigate competitive markets. You specialize in differentiation strategy, positioning,
+      and identifying underserved niches. Your recommendations are specific, actionable,
+      and grounded in the realities of the competitive landscape rather than platitudes.
+    tools:
+      - web_search
+    allow_delegation: false
+    max_iter: 5
+
+tasks:
+  - id: map_landscape
+    agent: market_researcher
+    description: |
+      Map the competitive landscape for: {topic}
+
+      Identify:
+      1. Top 5-8 major players/products (names, company, launch date)
+      2. Market positioning for each (pricing tier, target customer, core value prop)
+      3. Pricing and business models
+      4. Key feature differentiators
+      5. Market share estimates or customer counts where available
+      6. Recent news: funding, pivots, launches, acquisitions
+      7. Customer sentiment from reviews/forums (G2, Reddit, HN, etc.)
+
+      Search comprehensively — check company websites, product pages, review sites,
+      and industry news.
+    expected_output: |
+      Comprehensive competitive intelligence document:
+      - Competitive landscape overview (market size, key trends)
+      - Player profiles: 5-8 competitors with position, pricing, features, customers
+      - Market segmentation (who competes where)
+      - Notable recent developments per player
+      - Raw data for the analyst to build the comparison matrix
+    depends_on: []
+
+  - id: analyze_competition
+    agent: analyst
+    description: |
+      Using the competitive intelligence, produce a rigorous analysis of the {topic} market.
+
+      Deliverables:
+      1. **Feature Comparison Matrix** (markdown table) — key features across all players
+      2. **Pricing Comparison** — model comparison with tiers
+      3. **SWOT Analysis** — for the top 3 players
+      4. **Market Positioning Map** — who's fighting in which segments
+      5. **Gaps Analysis** — underserved customer needs or market gaps
+    expected_output: |
+      Structured analysis document with:
+      - Feature matrix (markdown table with ✓/✗/partial)
+      - Pricing comparison table
+      - SWOT for each major player
+      - Clear identification of market gaps and opportunities
+    depends_on:
+      - map_landscape
+
+  - id: strategic_recommendations
+    agent: strategist
+    description: |
+      Based on the competitive analysis of {topic}, produce strategic recommendations.
+
+      Address:
+      1. **Differentiation Opportunities** — Where can a new entrant or existing player win?
+      2. **Go-to-Market Strategy** — Which customer segment to target first?
+      3. **Feature Priorities** — What to build/emphasize to compete effectively?
+      4. **Risk Assessment** — Competitive moats, incumbent advantages, threat scenarios
+      5. **12-Month Outlook** — How will this market likely evolve?
+
+      Be specific. Avoid generic advice. Ground every recommendation in the data.
+    expected_output: |
+      Executive-ready strategic recommendations (800-1200 words):
+      - 5-7 specific, actionable recommendations ranked by impact
+      - Supporting rationale for each recommendation
+      - Key risks and mitigation strategies
+      - Market outlook and timing considerations
+    depends_on:
+      - analyze_competition
+
+output:
+  format: markdown
+  file: "competitive_analysis_{topic}_{timestamp}.md"
+  include_metadata: true
+  include_verification: false
+  directory: output

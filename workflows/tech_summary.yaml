@@ -1,0 +1,124 @@
+# ═══════════════════════════════════════════════════════════════════════
+# Tech Summary Workflow
+# Fast 2-agent pipeline for quick technical briefings.
+# Lighter workflow — great for daily summaries and rapid research.
+#
+# Pipeline:
+#   [scanner] → [summarizer]
+#
+# Usage:
+#   python orchestrator.py run workflows/tech_summary.yaml --topic "WebAssembly 2025"
+# ═══════════════════════════════════════════════════════════════════════
+
+workflow:
+  name: "Technology Summary Brief"
+  description: "Rapid 2-agent pipeline to produce a concise, factual technology briefing on any topic"
+  version: "1.0.0"
+  tags: [tech, briefing, fast, summary]
+
+config:
+  process: sequential
+  max_rpm: 15
+  verbose: true
+  retry_attempts: 2
+  retry_delay: 1.5
+  llm:
+    model: "gpt-4o-mini"
+    temperature: 0.5
+
+agents:
+  - id: scanner
+    role: "Technology Intelligence Scanner"
+    goal: "Rapidly scan and collect the most relevant, current information about {topic}"
+    backstory: |
+      You are a tech intelligence specialist who monitors emerging technologies for
+      a major venture fund. You know how to quickly find the most relevant information
+      about any technology — current state, key players, adoption, and what to watch.
+      You're efficient, focused, and always prioritize recency and credibility.
+    tools:
+      - web_search
+    allow_delegation: false
+    max_iter: 6
+
+  - id: summarizer
+    role: "Technical Briefing Writer"
+    goal: "Distill complex technical information into clear, concise briefing documents on {topic}"
+    backstory: |
+      You write technology briefings for C-suite executives and technical decision-makers.
+      You have a gift for making complex topics accessible without dumbing them down.
+      Your briefings are always under 1000 words, never jargon-heavy, and always
+      end with clear takeaways. You know when to use tables and when to use prose.
+    tools:
+      - markdown_writer
+    allow_delegation: false
+    max_iter: 3
+
+tasks:
+  - id: scan_topic
+    agent: scanner
+    description: |
+      Scan for current, authoritative information on: {topic}
+
+      Focus on:
+      1. What is it? (clear definition for a technical but non-specialist audience)
+      2. Current state of maturity (experimental, production-ready, declining, etc.)
+      3. Who are the major players and contributors?
+      4. Key use cases and adoption examples
+      5. What's changed or been announced in the last 12 months?
+      6. Key technical differentiators vs. alternatives
+
+      Be efficient — 3-4 targeted searches max. Prioritize quality over quantity.
+    expected_output: |
+      Focused intelligence brief:
+      - Definition and maturity level
+      - Top 3-5 developments in last 12 months  
+      - Key players (companies, projects, maintainers)
+      - Primary use cases with real examples
+      - Competitive alternatives
+      - 5-8 high-quality source URLs
+    depends_on: []
+
+  - id: write_brief
+    agent: summarizer
+    description: |
+      Write a concise technology briefing on {topic} based on the research.
+
+      Format:
+      # {topic}: Technology Brief
+
+      **TL;DR:** [2-3 sentence summary anyone can understand]
+
+      ## What It Is
+      [Clear explanation in 100-150 words]
+
+      ## Current State
+      [Maturity, adoption, key metrics]
+
+      ## Key Players
+      [Table or bullet list]
+
+      ## What Changed Recently
+      [Last 12 months — 3-5 bullets]
+
+      ## Why It Matters
+      [Business/technical implications]
+
+      ## Takeaways
+      [3 concrete, actionable insights]
+
+      ## Sources
+      [Links with descriptions]
+
+      Target: 600-900 words. No fluff.
+    expected_output: |
+      A clean, well-structured markdown briefing (600-900 words) following
+      the specified format. Should be immediately usable as a briefing document.
+    depends_on:
+      - scan_topic
+
+output:
+  format: markdown
+  file: "tech_brief_{topic}_{timestamp}.md"
+  include_metadata: true
+  include_verification: false
+  directory: output

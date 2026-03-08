@@ -1,0 +1,178 @@
+# ═══════════════════════════════════════════════════════════════════════
+# Autonomous Research Report Workflow
+# Three agents cooperate to produce a verified, publication-quality report.
+#
+# Pipeline:
+#   [researcher] → [writer] → [verifier]
+#
+# Usage:
+#   python orchestrator.py run workflows/research_report.yaml --topic "AI Safety"
+# ═══════════════════════════════════════════════════════════════════════
+
+workflow:
+  name: "Autonomous Research Report"
+  description: "Multi-agent pipeline: research a topic, write a comprehensive report, then verify all claims for accuracy"
+  version: "1.0.0"
+  author: "Agentic Workflow Orchestrator"
+  tags: [research, writing, fact-checking, cooperative]
+
+config:
+  process: sequential
+  max_rpm: 10
+  verbose: true
+  memory: false
+  retry_attempts: 3
+  retry_delay: 2.0
+  llm:
+    model: "gpt-4o-mini"       # Change to gpt-4o, claude-3-5-sonnet, or ollama/llama3
+    temperature: 0.7
+
+agents:
+  - id: researcher
+    role: "Senior Research Specialist"
+    goal: "Find comprehensive, accurate, and current information about {topic} from multiple authoritative sources"
+    backstory: |
+      You are an experienced research specialist with a background in intelligence analysis and
+      academic research. You've spent 15 years synthesizing information across domains — from
+      cutting-edge technology to geopolitics. You know how to separate signal from noise,
+      identify primary vs. secondary sources, and present findings in a structured, 
+      actionable format. You never rely on a single source and always triangulate facts.
+      You present your research in a structured format that makes the writer's job easy.
+    tools:
+      - web_search
+    allow_delegation: false
+    max_iter: 8
+    verbose: true
+
+  - id: writer
+    role: "Technical Report Writer"
+    goal: "Transform research findings into a clear, engaging, well-structured markdown report on {topic} that would impress a senior editor"
+    backstory: |
+      You are a professional technical writer with 20 years of experience producing
+      reports for Fortune 500 companies, government agencies, and major research institutions.
+      You've written hundreds of briefings, white papers, and analysis reports. 
+      You know how to organize complex information into logical narratives with proper flow,
+      clear section structure, and inline citations. You produce publication-ready documents
+      that are both comprehensive and readable. You always write in markdown with proper
+      heading hierarchy.
+    tools:
+      - web_search
+      - markdown_writer
+    allow_delegation: false
+    max_iter: 5
+    verbose: true
+
+  - id: verifier
+    role: "Fact Verification & Quality Control Specialist"
+    goal: "Systematically verify the accuracy of claims in the report about {topic} and provide a definitive verification verdict"
+    backstory: |
+      You are a meticulous fact-checker who spent a decade at a major wire service 
+      and another decade at a top-tier research institution. Inspired by accountability 
+      tools used in production AI systems where multiple agents must hold each other 
+      to strict accuracy standards, you have developed a systematic verification 
+      methodology. You never accept a claim at face value — you trace every significant
+      claim to primary sources. You're known for your structured verification reports
+      that clearly separate verified facts from unverified claims.
+    tools:
+      - web_search
+      - fact_checker
+    allow_delegation: false
+    max_iter: 8
+    verbose: true
+
+tasks:
+  - id: research_task
+    agent: researcher
+    description: |
+      Conduct comprehensive research on the topic: {topic}
+
+      Your research must cover:
+      1. Core concepts and current state of the field
+      2. Key developments, trends, and recent news (last 1-2 years)
+      3. Major stakeholders, organizations, and key figures
+      4. Specific statistics, data points, and evidence (with sources)
+      5. Different perspectives and ongoing debates
+      6. Potential future implications
+
+      Search for at least 4-5 different angles on this topic. Use specific, 
+      targeted search queries. Present findings in a structured format with 
+      clear source attribution.
+    expected_output: |
+      A structured research document containing:
+      - Executive summary of key findings (3-5 bullet points)
+      - Section-by-section research notes organized by theme
+      - Key statistics and data points with source URLs
+      - List of key stakeholders and their positions
+      - Notable quotes or statements from credible sources
+      - Competing viewpoints and controversies
+      - 8-12 credible source URLs for the writer to cite
+    depends_on: []
+
+  - id: write_report
+    agent: writer
+    description: |
+      Using the research provided by the researcher, write a comprehensive,
+      publication-quality markdown report on: {topic}
+
+      Structure the report as follows:
+      1. **Title** (H1) — Compelling, informative title
+      2. **Executive Summary** — 3-5 sentences capturing key insights
+      3. **Introduction** — Background, context, why this topic matters now
+      4. **Key Findings** — 3-4 themed subsections with detailed analysis
+      5. **Analysis & Implications** — What this means, trends, second-order effects
+      6. **Conclusion** — Synthesis and forward-looking perspective
+      7. **Sources & References** — All URLs with descriptions
+
+      Requirements:
+      - 1500-2000 words minimum
+      - Proper markdown heading hierarchy (H1, H2, H3)
+      - Inline citations: [Source Name](URL)
+      - Professional, objective tone
+      - Concrete examples and specific data points
+    expected_output: |
+      A complete, well-formatted markdown report (1500-2000+ words) with:
+      - All 7 sections present with appropriate content
+      - Proper markdown formatting (headings, bold, lists, links)
+      - Specific facts and data points from the research
+      - Inline citations throughout
+      - Sources section at the end
+    depends_on:
+      - research_task
+
+  - id: verify_claims
+    agent: verifier
+    description: |
+      Review the report on {topic} and conduct systematic fact verification.
+
+      For each major factual claim in the report:
+      1. Identify the claim precisely
+      2. Search for corroborating evidence (at least 1-2 sources)
+      3. Search for contradicting evidence
+      4. Assess source credibility and consensus
+      5. Mark as: VERIFIED ✓ | UNVERIFIED ⚠️ | DISPUTED ❌ | NEEDS_CAVEAT ℹ️
+
+      Pay special attention to:
+      - Statistics and numerical claims
+      - Claims about specific organizations or individuals
+      - Causal claims ("X causes Y")
+      - Predictions presented as facts
+      - Any claim without a cited source
+
+      Provide a final accuracy score and verdict.
+    expected_output: |
+      A structured verification report containing:
+      - List of 8-12 key claims examined, each marked VERIFIED/UNVERIFIED/DISPUTED
+      - Supporting sources for verified claims
+      - Corrections or caveats for problematic claims
+      - Overall accuracy score (0-100)
+      - Final verdict: PASS (>80%), CONDITIONAL PASS (60-80%), or FAIL (<60%)
+      - Recommended edits for any disputed claims
+    depends_on:
+      - write_report
+
+output:
+  format: markdown
+  file: "report_{topic}_{timestamp}.md"
+  include_metadata: true
+  include_verification: true
+  directory: output

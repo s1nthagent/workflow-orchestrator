@@ -1,0 +1,11 @@
+venv312/
+venv_sys312/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+runs.db
+output/
+*.egg-info/
+.DS_Store

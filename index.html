@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agentic Workflow Orchestrator</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --accent2: #3fb950;
+    --warn: #d29922;
+    --danger: #f85149;
+    --mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  header h1 {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  header .badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2px 10px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  /* ── Nav tabs ── */
+  nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 0;
+    padding: 0 24px;
+  }
+  nav button {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 13px;
+    padding: 10px 16px;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  nav button.active {
+    border-bottom-color: var(--accent);
+    color: var(--text);
+  }
+  nav button:hover:not(.active) { color: var(--text); }
+
+  /* ── Main layout ── */
+  main { padding: 24px; max-width: 1100px; margin: 0 auto; }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+  }
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .card-title { font-weight: 600; font-size: 14px; }
+  .card-desc { color: var(--text-dim); font-size: 13px; margin-top: 4px; }
+  .card-meta {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+  .tag {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .var-chip {
+    background: rgba(88, 166, 255, 0.1);
+    border: 1px solid rgba(88, 166, 255, 0.3);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 11px;
+    color: var(--accent);
+    font-family: var(--mono);
+  }
+
+  /* ── Buttons ── */
+  .btn {
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 14px;
+    transition: opacity 0.15s;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-success { background: var(--accent2); color: #000; }
+  .btn-danger  { background: var(--danger);  color: #fff; }
+  .btn-ghost   { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-sm      { padding: 4px 10px; font-size: 12px; }
+
+  /* ── Status badges ── */
+  .status {
+    display: inline-block;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .status-pending   { background: rgba(210,153,34,0.2);  color: var(--warn);    border: 1px solid rgba(210,153,34,0.4); }
+  .status-running   { background: rgba(88,166,255,0.2);  color: var(--accent);  border: 1px solid rgba(88,166,255,0.4); }
+  .status-completed { background: rgba(63,185,80,0.2);   color: var(--accent2); border: 1px solid rgba(63,185,80,0.4); }
+  .status-failed    { background: rgba(248,81,73,0.2);   color: var(--danger);  border: 1px solid rgba(248,81,73,0.4); }
+
+  /* ── Modal ── */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    width: 90%;
+    max-width: 540px;
+    position: relative;
+  }
+  .modal h2 { font-size: 15px; margin-bottom: 16px; }
+  .modal-close {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 18px;
+  }
+
+  /* ── Forms ── */
+  .form-group { margin-bottom: 14px; }
+  label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 5px; }
+  input[type="text"], textarea {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 10px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="text"]:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* ── Terminal / output ── */
+  .terminal {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: #a0c4a0;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.6;
+    max-height: 480px;
+    overflow-y: auto;
+    padding: 12px 14px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .terminal .err  { color: var(--danger); }
+  .terminal .info { color: var(--accent); }
+  .terminal .ok   { color: var(--accent2); }
+
+  /* ── Run view ── */
+  #run-view { margin-top: 24px; }
+  #run-view.hidden { display: none; }
+  #run-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  #run-title { font-weight: 600; font-size: 15px; }
+
+  /* ── History table ── */
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+  }
+  th {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 8px 12px;
+    text-align: left;
+    text-transform: uppercase;
+  }
+  td {
+    border-bottom: 1px solid var(--border);
+    padding: 9px 12px;
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover td { background: var(--surface2); }
+
+  /* ── Spinner ── */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    animation: spin 0.8s linear infinite;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    display: inline-block;
+    height: 14px;
+    width: 14px;
+  }
+
+  /* ── Empty state ── */
+  .empty {
+    color: var(--text-dim);
+    font-size: 13px;
+    padding: 32px;
+    text-align: center;
+  }
+
+  /* ── Section heading ── */
+  .section-heading {
+    align-items: center;
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .section-heading h2 { font-size: 15px; }
+
+  /* ── Upload form ── */
+  #upload-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+  #upload-section summary {
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-dim);
+    user-select: none;
+  }
+  #upload-section summary:hover { color: var(--text); }
+  #upload-inner { margin-top: 14px; }
+
+  /* ── Output modal ── */
+  #output-modal .terminal { max-height: 60vh; }
+</style>
+</head>
+<body>
+
+<header>
+  <span>⚡</span>
+  <h1>Agentic Workflow Orchestrator</h1>
+  <span class="badge">CrewAI · FastAPI · SSE</span>
+</header>
+
+<nav>
+  <button class="active" onclick="showTab('workflows')">🗂 Workflows</button>
+  <button onclick="showTab('history')">📜 Run History</button>
+</nav>
+
+<main>
+  <!-- ══════════════ WORKFLOWS TAB ══════════════ -->
+  <div id="tab-workflows" class="tab-pane active">
+
+    <!-- Upload section -->
+    <details id="upload-section">
+      <summary>⬆ Upload / Register New Workflow</summary>
+      <div id="upload-inner">
+        <div class="form-group">
+          <label>Workflow ID (filename without .yaml)</label>
+          <input type="text" id="upload-id" placeholder="my_workflow">
+        </div>
+        <div class="form-group">
+          <label>YAML Content</label>
+          <textarea id="upload-content" rows="10" placeholder="workflow:&#10;  name: My Workflow&#10;  description: ..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="uploadWorkflow()">Upload Workflow</button>
+        <span id="upload-msg" style="margin-left:12px;font-size:12px;color:var(--text-dim)"></span>
+      </div>
+    </details>
+
+    <!-- Workflow list -->
+    <div class="section-heading">
+      <h2>Available Workflows</h2>
+      <button class="btn btn-ghost btn-sm" onclick="loadWorkflows()">⟳ Refresh</button>
+    </div>
+    <div id="workflow-list"><div class="empty">Loading…</div></div>
+
+    <!-- Active run view -->
+    <div id="run-view" class="hidden">
+      <div id="run-header">
+        <div id="run-spinner" class="spinner"></div>
+        <div id="run-title">Running…</div>
+        <span id="run-status" class="status status-running">running</span>
+      </div>
+      <div id="run-output" class="terminal"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════ HISTORY TAB ══════════════ -->
+  <div id="tab-history" class="tab-pane">
+    <div class="section-heading">
+      <h2>Run History</h2>
+      <button class="btn btn-ghost btn-sm" onclick="loadHistory()">⟳ Refresh</button>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table>
+        <thead>
+          <tr>
+            <th>Run ID</th>
+            <th>Workflow</th>
+            <th>Status</th>
+            <th>Started</th>
+            <th>Duration</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="history-body">
+          <tr><td colspan="6" class="empty">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- ══════ Run Dialog ══════ -->
+<div id="run-modal" class="modal-backdrop">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('run-modal')">✕</button>
+    <h2 id="run-modal-title">Run Workflow</h2>
+    <div id="run-modal-fields"></div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn btn-success" onclick="submitRun()">▶ Run</button>
+      <button class="btn btn-ghost" onclick="closeModal('run-modal')">Cancel</button>
+    </div>
+    <div id="run-modal-error" style="color:var(--danger);font-size:12px;margin-top:8px"></div>
+  </div>
+</div>
+
+<!-- ══════ Output Modal ══════ -->
+<div id="output-modal" class="modal-backdrop">
+  <div class="modal" style="max-width:800px">
+    <button class="modal-close" onclick="closeModal('output-modal')">✕</button>
+    <h2 id="output-modal-title">Run Output</h2>
+    <div id="output-modal-status" style="margin-bottom:12px"></div>
+    <div id="output-modal-content" class="terminal"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  State
+// ═══════════════════════════════════════════════════════════
+let _currentWorkflow = null;  // {id, variables, name}
+let _activeRunId = null;
+let _activeSSE = null;
+
+// ═══════════════════════════════════════════════════════════
+//  Tab switching
+// ═══════════════════════════════════════════════════════════
+function showTab(name) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  const idx = {'workflows':0,'history':1}[name] || 0;
+  document.querySelectorAll('nav button')[idx].classList.add('active');
+  if (name === 'history') loadHistory();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  API helpers
+// ═══════════════════════════════════════════════════════════
+async function apiFetch(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+  });
+  if (!res.ok) {
+    let detail = '';
+    try { detail = (await res.json()).detail || ''; } catch {}
+    throw new Error(`${res.status}: ${detail || res.statusText}`);
+  }
+  return res.json();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Workflows
+// ═══════════════════════════════════════════════════════════
+async function loadWorkflows() {
+  const container = document.getElementById('workflow-list');
+  container.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const workflows = await apiFetch('/api/workflows');
+    if (!workflows.length) {
+      container.innerHTML = '<div class="empty">No workflows found in <code>workflows/</code></div>';
+      return;
+    }
+    container.innerHTML = workflows.map(w => workflowCard(w)).join('');
+  } catch (e) {
+    container.innerHTML = `<div class="empty" style="color:var(--danger)">Error: ${e.message}</div>`;
+  }
+}
+
+function workflowCard(w) {
+  const vars = (w.variables || [])
+    .map(v => `<span class="var-chip">{${v}}</span>`)
+    .join(' ');
+  const tags = (w.tags || [])
+    .map(t => `<span class="tag">${t}</span>`)
+    .join(' ');
+  return `
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">${esc(w.name || w.id)}</div>
+          <div class="card-desc">${esc(w.description || '')}</div>
+        </div>
+        <button class="btn btn-success btn-sm" onclick='openRunModal(${JSON.stringify(w)})'>▶ Run</button>
+      </div>
+      <div class="card-meta">
+        ${vars}
+        ${tags}
+        <span class="tag" style="color:var(--text-dim)">v${w.version || '1.0.0'}</span>
+        <span class="tag" style="color:var(--text-dim)">${esc(w.id)}.yaml</span>
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Upload
+// ═══════════════════════════════════════════════════════════
+async function uploadWorkflow() {
+  const id = document.getElementById('upload-id').value.trim();
+  const content = document.getElementById('upload-content').value.trim();
+  const msg = document.getElementById('upload-msg');
+  if (!id || !content) { msg.textContent = 'ID and content required'; return; }
+  try {
+    const r = await apiFetch('/api/workflows', {
+      method: 'POST',
+      body: JSON.stringify({ id, content }),
+    });
+    msg.style.color = 'var(--accent2)';
+    msg.textContent = `✓ Saved as ${r.file}`;
+    document.getElementById('upload-id').value = '';
+    document.getElementById('upload-content').value = '';
+    loadWorkflows();
+  } catch (e) {
+    msg.style.color = 'var(--danger)';
+    msg.textContent = e.message;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Run Modal
+// ═══════════════════════════════════════════════════════════
+function openRunModal(workflow) {
+  _currentWorkflow = workflow;
+  document.getElementById('run-modal-title').textContent = `Run: ${workflow.name || workflow.id}`;
+  document.getElementById('run-modal-error').textContent = '';
+
+  const vars = workflow.variables || [];
+  const fields = vars.map(v => `
+    <div class="form-group">
+      <label>{${v}}</label>
+      <input type="text" id="var-${v}" placeholder="Enter ${v}…">
+    </div>`).join('');
+
+  document.getElementById('run-modal-fields').innerHTML =
+    vars.length ? fields : '<p style="color:var(--text-dim);font-size:13px">No input variables required.</p>';
+
+  document.getElementById('run-modal').classList.add('open');
+  if (vars.length) {
+    const first = document.getElementById('var-' + vars[0]);
+    if (first) first.focus();
+  }
+}
+
+async function submitRun() {
+  const w = _currentWorkflow;
+  if (!w) return;
+
+  const variables = {};
+  (w.variables || []).forEach(v => {
+    const el = document.getElementById('var-' + v);
+    if (el && el.value.trim()) variables[v] = el.value.trim();
+  });
+
+  document.getElementById('run-modal-error').textContent = '';
+  try {
+    const r = await apiFetch(`/api/workflows/${w.id}/run`, {
+      method: 'POST',
+      body: JSON.stringify({ variables }),
+    });
+    closeModal('run-modal');
+    startLiveRun(r.run_id, w.name || w.id);
+  } catch (e) {
+    document.getElementById('run-modal-error').textContent = e.message;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Live run view + SSE
+// ═══════════════════════════════════════════════════════════
+function startLiveRun(runId, workflowName) {
+  // Close any existing stream
+  if (_activeSSE) { _activeSSE.close(); _activeSSE = null; }
+
+  _activeRunId = runId;
+  const view = document.getElementById('run-view');
+  const output = document.getElementById('run-output');
+  const spinner = document.getElementById('run-spinner');
+  const title = document.getElementById('run-title');
+  const statusBadge = document.getElementById('run-status');
+
+  view.classList.remove('hidden');
+  output.textContent = '';
+  title.textContent = `${workflowName} — ${runId.slice(0, 8)}`;
+  setRunStatus(statusBadge, spinner, 'running');
+
+  // Scroll into view
+  view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  const es = new EventSource(`/api/runs/${runId}/stream`);
+  _activeSSE = es;
+
+  es.addEventListener('message', e => {
+    output.textContent += e.data;
+    output.scrollTop = output.scrollHeight;
+  });
+
+  es.addEventListener('done', () => {
+    es.close();
+    _activeSSE = null;
+    // Fetch final status
+    apiFetch(`/api/runs/${runId}`)
+      .then(run => {
+        setRunStatus(statusBadge, spinner, run.status);
+        if (run.status === 'completed' && run.output) {
+          output.textContent += '\n\n══ FINAL OUTPUT ══\n' + run.output;
+          output.scrollTop = output.scrollHeight;
+        }
+      })
+      .catch(() => setRunStatus(statusBadge, spinner, 'completed'));
+  });
+
+  es.onerror = () => {
+    es.close();
+    _activeSSE = null;
+    setRunStatus(statusBadge, spinner, 'failed');
+  };
+}
+
+function setRunStatus(badge, spinner, status) {
+  badge.textContent = status;
+  badge.className = `status status-${status}`;
+  if (status === 'running') {
+    spinner.style.display = 'inline-block';
+  } else {
+    spinner.style.display = 'none';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  History
+// ═══════════════════════════════════════════════════════════
+async function loadHistory() {
+  const tbody = document.getElementById('history-body');
+  tbody.innerHTML = '<tr><td colspan="6" class="empty">Loading…</td></tr>';
+  try {
+    const runs = await apiFetch('/api/runs');
+    if (!runs.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">No runs yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = runs.map(r => historyRow(r)).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty" style="color:var(--danger)">Error: ${e.message}</td></tr>`;
+  }
+}
+
+function historyRow(r) {
+  const started = r.started_at ? new Date(r.started_at).toLocaleString() : '—';
+  const duration = r.started_at && r.ended_at
+    ? ((new Date(r.ended_at) - new Date(r.started_at)) / 1000).toFixed(1) + 's'
+    : r.status === 'running' ? '…' : '—';
+  const shortId = r.id.slice(0, 8);
+  return `<tr class="clickable" onclick="showRunOutput('${r.id}', '${r.workflow_id}')">
+    <td><code style="font-size:11px">${shortId}</code></td>
+    <td>${esc(r.workflow_id)}</td>
+    <td><span class="status status-${r.status}">${r.status}</span></td>
+    <td>${started}</td>
+    <td>${duration}</td>
+    <td>
+      <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();deleteRun('${r.id}')">🗑</button>
+    </td>
+  </tr>`;
+}
+
+async function showRunOutput(runId, workflowId) {
+  document.getElementById('output-modal-title').textContent = `Run: ${workflowId} — ${runId.slice(0,8)}`;
+  document.getElementById('output-modal-content').textContent = 'Loading…';
+  document.getElementById('output-modal-status').innerHTML = '';
+  document.getElementById('output-modal').classList.add('open');
+  try {
+    const r = await apiFetch(`/api/runs/${runId}`);
+    document.getElementById('output-modal-status').innerHTML =
+      `<span class="status status-${r.status}">${r.status}</span>`;
+    const content = r.output || r.error || '(no output recorded)';
+    document.getElementById('output-modal-content').textContent = content;
+  } catch (e) {
+    document.getElementById('output-modal-content').textContent = `Error: ${e.message}`;
+  }
+}
+
+async function deleteRun(runId) {
+  if (!confirm(`Delete run ${runId.slice(0,8)}?`)) return;
+  try {
+    await apiFetch(`/api/runs/${runId}`, { method: 'DELETE' });
+    loadHistory();
+  } catch (e) {
+    alert(`Failed: ${e.message}`);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Modal helpers
+// ═══════════════════════════════════════════════════════════
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+// Close on backdrop click
+document.querySelectorAll('.modal-backdrop').forEach(bd => {
+  bd.addEventListener('click', e => {
+    if (e.target === bd) bd.classList.remove('open');
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+//  Utils
+// ═══════════════════════════════════════════════════════════
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Init
+// ═══════════════════════════════════════════════════════════
+loadWorkflows();
+</script>
+</body>
+</html>
